@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Saka Bhayangkara Digital</title>
+<style>
+:root{--merah:#b3121f;--hitam:#141011;--putih:#fff;--emas:#d4a82c}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--putih);color:var(--hitam)}
+header{background:var(--hitam);color:var(--putih);padding:22px 18px;border-bottom:5px solid var(--emas)}
+h1{margin:0;font-size:1.35rem}header p{margin:6px 0 0;font-size:.85rem;color:var(--emas)}
+main{max-width:520px;margin:auto;padding:18px}
+input,select,button{font:inherit;width:100%;padding:12px;margin:5px 0;border:1px solid #bbb;border-radius:6px}
+button{background:var(--merah);color:#fff;border:0;font-weight:600}
+button.lain{background:none;color:var(--merah)}
+.baris{border-left:5px solid var(--merah);padding:8px 12px;margin:12px 0;background:#f5f3f3}
+#pesan{min-height:1.4em;color:var(--merah);font-weight:600}
+.angka{display:flex;gap:16px;margin:10px 0}.angka b{display:block;font-size:1.8rem;color:var(--merah)}
+</style>
+</head>
+<body>
+<header><h1>Saka Bhayangkara Digital</h1><p>Kota Ternate. Satu Aplikasi, Satu Gerakan, Satu Pengabdian.</p></header>
+<main><p id="pesan" role="status">Memuat…</p><div id="isi"></div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+const $=s=>document.querySelector(s), isi=$('#isi'), pesan=t=>$('#pesan').textContent=t||'';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const PERAN=['super_admin','admin_kota','ketua','wakil','sekretaris','bendahara','pemimpin_krida','pamong','instruktur','anggota'];
+const opsi=(a,v)=>a.map(x=>`<option value="${x}" ${x===v?'selected':''}>${x.replace('_',' ')}</option>`).join('');
+const balik=location.origin+location.pathname;
+let db, pemulihan=false;
+
+function masuk(){
+  isi.innerHTML=`<input id="nama" placeholder="Nama lengkap (untuk daftar)">
+  <input id="email" type="email" placeholder="Email"><input id="sandi" type="password" placeholder="Password (minimal 8 huruf)">
+  <button id="login">Masuk</button><button id="daftar" class="lain">Daftar anggota baru</button><button id="lupa" class="lain">Lupa password</button>`;
+  const email=()=>$('#email').value.trim(), sandi=()=>$('#sandi').value;
+  $('#login').onclick=async()=>{const {error}=await db.auth.signInWithPassword({email:email(),password:sandi()});pesan(error&&error.message)};
+  $('#daftar').onclick=async()=>{
+    if(!$('#nama').value.trim()||sandi().length<8)return pesan('Isi nama dan password minimal 8 huruf.');
+    const {error}=await db.auth.signUp({email:email(),password:sandi(),options:{data:{nama:$('#nama').value.trim()},emailRedirectTo:balik}});
+    pesan(error?error.message:'Cek email untuk konfirmasi pendaftaran.')};
+  $('#lupa').onclick=async()=>{const {error}=await db.auth.resetPasswordForEmail(email(),{redirectTo:balik});pesan(error?error.message:'Cek email untuk ganti password.')};
+}
+function sandiBaru(){
+  isi.innerHTML=`<input id="baru" type="password" placeholder="Password baru"><button id="simpan">Simpan password</button>`;
+  $('#simpan').onclick=async()=>{const {error}=await db.auth.updateUser({password:$('#baru').value});if(error)return pesan(error.message);pemulihan=false;muat();};
+}
+async function muat(){
+  if(pemulihan)return sandiBaru();
+  const {data:{session}}=await db.auth.getSession();
+  pesan('');
+  if(!session)return masuk();
+  const id=session.user.id;
+  const {data:saya,error}=await db.from('members').select('*').eq('id',id).single();
+  if(error)return pesan('Data gagal dimuat: '+error.message);
+  const admin=saya.status==='aktif'&&['super_admin','admin_kota'].includes(saya.peran);
+  isi.innerHTML=`<div class="baris"><b>${esc(saya.nama)}</b><br>${esc(saya.peran.replace('_',' '))}, ${esc(saya.status)}<br>${esc(saya.nomor_anggota||'Nomor anggota belum terbit')}</div>
+  <h2>Profil saya</h2>${['nama','pangkalan','kontak','krida'].map(k=>`<input id="p_${k}" placeholder="${k}" value="${esc(saya[k])}">`).join('')}
+  <button id="simpan">Simpan profil</button><div id="admin"></div><button id="keluar" class="lain">Keluar</button>`;
+  $('#simpan').onclick=async()=>{const d={};['nama','pangkalan','kontak','krida'].forEach(k=>d[k]=$('#p_'+k).value.trim());
+    const {error}=await db.from('members').update(d).eq('id',id);pesan(error?error.message:'Profil tersimpan.')};
+  $('#keluar').onclick=()=>db.auth.signOut();
+  if(admin)kelola(id);
+}
+async function kelola(id){
+  const {data,error}=await db.from('members').select('*').order('terdaftar',{ascending:false});
+  if(error)return pesan(error.message);
+  const n=s=>data.filter(m=>m.status===s).length;
+  $('#admin').innerHTML=`<h2>Dashboard admin</h2><div class="angka"><div><b>${data.length}</b>total</div><div><b>${n('aktif')}</b>aktif</div><div><b>${n('menunggu')}</b>menunggu</div><div><b>${n('nonaktif')}</b>nonaktif</div></div>`+
+  data.filter(m=>m.id!==id).map(m=>`<div class="baris" data-id="${m.id}"><b>${esc(m.nama)}</b><br>${esc(m.email)}<br>${esc(m.pangkalan)}
+  <select class="s">${opsi(['menunggu','aktif','nonaktif'],m.status)}</select><select class="r">${opsi(PERAN,m.peran)}</select><button>Simpan anggota</button></div>`).join('');
+  document.querySelectorAll('[data-id]').forEach(el=>el.querySelector('button').onclick=async()=>{
+    const {error}=await db.rpc('atur_anggota',{target:el.dataset.id,status_baru:el.querySelector('.s').value,peran_baru:el.querySelector('.r').value});
+    if(error)return pesan(error.message);await muat();pesan('Anggota tersimpan.')});
+}
+const c=window.SAKA_CONFIG;
+if(!window.supabase)pesan('Gagal memuat. Periksa internet lalu muat ulang.');
+else if(!c||c.key.startsWith('TEMPEL'))pesan('Belum terhubung: isi publishable key di config.js.');
+else{
+  db=supabase.createClient(c.url,c.key);
+  db.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY')pemulihan=true;if(e!=='TOKEN_REFRESHED')setTimeout(muat,0)});
+}
+</script>
+</body>
+</html>
