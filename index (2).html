@@ -1,0 +1,58 @@
+<!doctype html><html lang="id" translate="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="google" content="notranslate">
+<title>DATABASE SAKA BHAYANGKARA POLRES TERNATE</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#8f0d14"><link rel="apple-touch-icon" href="logo.png">
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#0f0f11;color:#f2f2f2}
+header{background:linear-gradient(135deg,#d01f2a,#6d070d);padding:14px 16px;display:flex;gap:12px;align-items:center}
+header img{width:46px;height:46px;background:#fff;border-radius:50%;padding:4px;object-fit:contain}header b{flex:1;font-size:13px;line-height:1.3}
+main{max-width:900px;margin:auto;padding:16px 16px 100px}
+.card,.hero,.info{background:#1b1b1f;border:1px solid #2c2c31;border-radius:18px;padding:16px;margin-bottom:14px}
+.hero{background:url(saka.svg) no-repeat right 6px bottom/auto 96%,linear-gradient(135deg,#d01f2a,#3a0306);border:0;min-height:150px;padding-right:140px}.hero small{display:block;opacity:.85}.hero div{font-size:21px;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 8px}.grid a{color:#f2f2f2;text-decoration:none;text-align:center;font-size:13px}
+.grid i{display:flex;width:56px;height:56px;margin:0 auto 6px;border-radius:50%;background:#2e1416;border:1px solid #6d070d;align-items:center;justify-content:center;font-size:26px;font-style:normal}
+.info{border-left:5px solid #f5c400}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#18181b;border-top:1px solid #2c2c31;padding:8px 0 calc(8px + env(safe-area-inset-bottom));z-index:5}
+nav:empty{display:none}nav a{flex:1;text-align:center;color:#999;text-decoration:none;font-size:12px}nav a i{display:block;font-size:21px;font-style:normal}nav a.on{color:#ff4b55;font-weight:700}
+input,select,textarea{width:100%;padding:13px;border:1px solid #3a3a40;border-radius:12px;background:#111114;color:#fff;font:inherit;margin:4px 0 12px}
+button{background:#d01f2a;color:#fff;border:0;border-radius:12px;padding:11px 16px;font:inherit;font-weight:600;margin:3px}button.alt{background:#34343a}
+.wrap{overflow-x:auto;border-radius:14px;margin-top:10px}table{border-collapse:collapse;width:100%;background:#1b1b1f}th,td{border-bottom:1px solid #2c2c31;padding:10px;text-align:left;vertical-align:top}th{background:#8f0d14}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stat .card{margin:0 0 4px}.stat b{font-size:30px;display:block;color:#ff4b55}
+.bar{background:#d01f2a;height:8px;border-radius:8px}dialog{width:min(520px,94vw);background:#1b1b1f;color:#fff;border:1px solid #d01f2a;border-radius:18px}
+.login header{display:none}.login form{text-align:center}.login form label{display:block;text-align:left}.login form button{width:100%;margin:5px 0;padding:14px}
+.big{width:120px;height:120px;background:#fff;border-radius:24px;padding:10px;margin-top:8px}.lihat input{width:auto;margin:0 6px 14px 0}
+@media print{header,nav,button,input,.grid,.hero,.info{display:none}body,table,.card,th{background:#fff;color:#000}}
+</style></head><body>
+<header><img src="logo.png" alt="Logo"><b>DATABASE SAKA BHAYANGKARA<br>POLRES TERNATE</b><button id="out" class="alt" hidden>Keluar</button></header>
+<main id="m">Memuat…</main><nav id="nav"></nav><dialog id="d"></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+<script src="config.js"></script><script src="app.js"></script>
+<script>
+const M={dashboard:['🏠','Beranda'],profil:['🏠','Beranda'],anggota:['👥','Anggota'],pengajuan:['📝','Pengajuan'],kegiatan:['⛺','Kegiatan'],pelatihan:['🎯','Pelatihan'],prestasi:['🏆','Prestasi'],dokumen:['📁','Dokumen'],pengumuman:['📢','Info'],audit:['🕒','Audit'],backup:['💾','Backup'],peran:['🔑','Peran']};
+const tautan=k=>`<a href="#${k}"><i>${M[k][0]}</i>${M[k][1]}</a>`;
+const ruteLama=route;
+route=async()=>{
+ document.body.className='';
+ await ruteLama();
+ if(!user||(!admin&&!aktif()))return;
+ const awal=admin?'dashboard':'profil';
+ let h=location.hash.slice(1);if(!M[h])h=awal;
+ $('#nav').innerHTML=[awal,admin?'anggota':'kegiatan','pengajuan','pengumuman'].map(k=>tautan(k).replace('<a ',`<a class="${k==h?'on':''}" `)).join('');
+ document.querySelectorAll('.atas').forEach(e=>e.remove());
+ if(h!=awal){$('#m').insertAdjacentHTML('afterbegin',`<h2 class="atas">${M[h][1]}</h2>`);return}
+ const isi=admin?['anggota','pengajuan','kegiatan','pelatihan','prestasi','dokumen','pengumuman','audit','backup',...(peran=='super_admin'?['peran']:[])]:['kegiatan','pelatihan','prestasi','dokumen','pengumuman','pengajuan'];
+ const {data}=await db.from('pengumuman').select('*').order('tanggal',{ascending:false}).limit(1);
+ const p=data&&data[0];
+ document.querySelectorAll('.atas').forEach(e=>e.remove());
+ $('#m').insertAdjacentHTML('afterbegin',`<div class="atas"><div class="hero"><small>Salam Pramuka 👋</small><div>${admin?PERAN[peran]:esc(me.nama)}</div><small>Saka Bhayangkara Polres Ternate</small></div><div class="card"><div class="grid">${isi.map(tautan).join('')}</div></div>${p?`<div class="info"><b>📢 ${esc(p.judul)}</b><br>${esc(p.isi)}</div>`:''}</div>`);
+};
+onhashchange=route;
+const masukLama=masuk;
+masuk=()=>{
+ masukLama();document.body.className='login';
+ $('#m form').insertAdjacentHTML('afterbegin','<img src="logo.png" class="big" alt="Logo"><h2>SAKA BHAYANGKARA<br>POLRES TERNATE</h2>');
+ $('#p').parentNode.insertAdjacentHTML('afterend','<label class="lihat"><input type="checkbox" onchange="document.getElementById(\'p\').type=this.checked?\'text\':\'password\'">Lihat sandi</label>');
+};
+</script></body></html>
