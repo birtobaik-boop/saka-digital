@@ -17,10 +17,23 @@ button.lain{background:none;color:var(--merah)}
 .baris{border-left:5px solid var(--merah);padding:8px 12px;margin:12px 0;background:#f5f3f3}
 #pesan{min-height:1.4em;color:var(--merah);font-weight:600}
 .angka{display:flex;gap:16px;margin:10px 0}.angka b{display:block;font-size:1.8rem;color:var(--merah)}
+header{text-align:center;padding:30px 18px 58px;background:linear-gradient(160deg,#141011 45%,#7d0c15);border-radius:0 0 28px 28px}
+header img{width:96px;height:96px;object-fit:contain;margin-bottom:10px}
+header h1{font-size:1.7rem;letter-spacing:.02em}
+header p{font-size:.95rem}
+main{margin-top:-34px}
+.kartu{background:#fff;border-radius:18px;padding:18px;box-shadow:0 8px 26px rgba(0,0,0,.14)}
+.kartu h2{margin:0 0 10px;font-size:1.15rem}
+.kartu input{background:#f7f4f4;border-color:#e2dcdc;border-radius:10px}
+.kartu button{border-radius:10px}
+.fitur{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0;list-style:none}
+.fitur li{background:var(--hitam);color:#fff;border-radius:14px;padding:14px;border-bottom:4px solid var(--emas);font-weight:600}
+.fitur small{display:block;margin-top:4px;color:var(--emas);font-weight:400}
+footer{text-align:center;font-size:.8rem;color:#666;padding:10px 0 24px}
 </style>
 </head>
 <body>
-<header><h1>Saka Bhayangkara Digital</h1><p>Kota Ternate. Satu Aplikasi, Satu Gerakan, Satu Pengabdian.</p></header>
+<header><img src="logo.png" alt="Logo Saka Bhayangkara" onerror="this.remove()"><h1>Saka Bhayangkara Digital</h1><p>Kota Ternate. Satu Aplikasi, Satu Gerakan, Satu Pengabdian.</p></header>
 <main><p id="pesan" role="status">Memuat…</p><div id="isi"></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
@@ -33,9 +46,11 @@ const balik=location.origin+location.pathname;
 let db, pemulihan=false;
 
 function masuk(){
-  isi.innerHTML=`<input id="nama" placeholder="Nama lengkap (untuk daftar)">
+  isi.innerHTML=`<div class="kartu"><h2>Selamat datang, Kak!</h2><input id="nama" placeholder="Nama lengkap (untuk daftar)">
   <input id="email" type="email" placeholder="Email"><input id="sandi" type="password" placeholder="Password (minimal 8 huruf)">
-  <button id="login">Masuk</button><button id="daftar" class="lain">Daftar anggota baru</button><button id="lupa" class="lain">Lupa password</button>`;
+  <button id="login">Masuk</button><button id="daftar" class="lain">Daftar anggota baru</button><button id="lupa" class="lain">Lupa password</button></div>
+  <h2>Layanan Saka</h2><ul class="fitur"><li>Keanggotaan<small>Tahap 1</small></li><li>Absensi QR<small>Segera hadir</small></li><li>Kegiatan<small>Segera hadir</small></li><li>Akademi Saka<small>Segera hadir</small></li></ul>
+  <footer>Saka Bhayangkara Kota Ternate</footer>`;
   const email=()=>$('#email').value.trim(), sandi=()=>$('#sandi').value;
   $('#login').onclick=async()=>{const {error}=await db.auth.signInWithPassword({email:email(),password:sandi()});pesan(error&&error.message)};
   $('#daftar').onclick=async()=>{
