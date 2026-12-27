@@ -95,6 +95,24 @@ async function cek(kode){
   pesan('');
   isi.innerHTML=`<div class="baris"><b>Pemeriksaan kartu</b><br>${error?'Kartu tidak dapat diperiksa.':k?esc(k.nomor)+'<br>Status: '+esc(k.status):'Kartu tidak terdaftar.'}</div><a href="${balik}">Buka aplikasi</a>`;
 }
+async function jadwal(admin){
+  const {data,error}=await db.from('activities').select('*').gte('waktu',new Date(Date.now()-864e5).toISOString()).order('waktu');
+  const el=$('#jadwal');if(!el)return;
+  if(error){el.innerHTML='<p>Jadwal gagal dimuat.</p>';return}
+  const jam=t=>new Date(t).toLocaleString('id-ID',{timeZone:'Asia/Jayapura',dateStyle:'full',timeStyle:'short'});
+  el.innerHTML='<h2>Jadwal kegiatan</h2>'+(data.length?data.map(k=>`<div class="baris"><b>${esc(k.judul)}</b><br>${esc(k.jenis)}<br>${jam(k.waktu)} WIT<br>${esc(k.tempat)}${admin?`<button class="lain" data-hapus="${k.id}">Hapus kegiatan</button>`:''}</div>`).join(''):'<p>Belum ada kegiatan.</p>')+
+  (admin?`<h3>Tambah kegiatan</h3><input id="k_judul" placeholder="Nama kegiatan"><select id="k_jenis">${['Latihan rutin','Rapat Dewan Saka','Perkemahan','Bakti sosial','Pendidikan dan pelatihan'].map(x=>`<option>${x}</option>`).join('')}</select><label>Tanggal dan jam (WIT)<input id="k_waktu" type="datetime-local"></label><input id="k_tempat" placeholder="Tempat"><button id="k_simpan">Simpan kegiatan</button>`:'');
+  if(!admin)return;
+  $('#k_simpan').onclick=async()=>{
+    const judul=$('#k_judul').value.trim(),w=$('#k_waktu').value;
+    if(!judul||!w)return pesan('Isi nama kegiatan dan tanggalnya.');
+    const {error}=await db.from('activities').insert({judul,jenis:$('#k_jenis').value,waktu:new Date(w+':00+09:00').toISOString(),tempat:$('#k_tempat').value.trim()});
+    if(error)return pesan(error.message);await jadwal(admin);pesan('Kegiatan tersimpan.')};
+  el.querySelectorAll('[data-hapus]').forEach(b=>b.onclick=async()=>{
+    if(!confirm('Hapus kegiatan ini?'))return;
+    const {error}=await db.from('activities').delete().eq('id',b.dataset.hapus);
+    if(error)return pesan(error.message);jadwal(admin)});
+}
 async function muat(){
   const kode=new URLSearchParams(location.search).get('cek');
   if(kode)return cek(kode);
@@ -107,7 +125,7 @@ async function muat(){
   if(error)return pesan('Data gagal dimuat: '+error.message);
   const admin=saya.status==='aktif'&&['super_admin','admin_kota'].includes(saya.peran);
   isi.innerHTML=`<div class="baris"><b>${esc(saya.nama)}</b><br>${esc(saya.peran.replace('_',' '))}, ${esc(saya.status)}<br>${esc(saya.nomor_anggota||'Nomor anggota belum terbit')}</div>
-  <div id="kartu"></div>
+  <div id="kartu"></div><div id="jadwal"></div>
   <h2>Profil saya</h2>${['nama','pangkalan','kontak','krida'].map(k=>`<input id="p_${k}" placeholder="${k}" value="${esc(saya[k])}">`).join('')}
   <button id="simpan">Simpan profil</button><p><b>Foto kartu</b></p><input id="foto" type="file" accept="image/*"><div id="admin"></div><button id="keluar" class="lain">Keluar</button>`;
   $('#simpan').onclick=async()=>{const d={};['nama','pangkalan','kontak','krida'].forEach(k=>d[k]=$('#p_'+k).value.trim());
@@ -115,6 +133,7 @@ async function muat(){
   $('#foto').onchange=e=>e.target.files[0]&&unggahFoto(e.target.files[0],id);
   $('#keluar').onclick=()=>db.auth.signOut();
   kartu(saya);
+  if(saya.status==='aktif')jadwal(admin);
   if(admin)kelola(id);
 }
 async function kelola(id){
