@@ -34,6 +34,7 @@ footer{text-align:center;font-size:.8rem;color:#666;padding:10px 0 24px}
 .kta .logo img{height:36px;width:36px}
 .kta h3{margin:6px 0 2px;font-size:1.3rem}.kta p{margin:4px 0}.kta .no{color:var(--emas);font-weight:700;letter-spacing:.08em}
 .qr{background:#fff;border-radius:10px;padding:8px;width:150px;margin:10px auto 0}.qr svg{display:block;width:100%;height:auto}
+.foto{display:block;width:120px;height:160px;object-fit:cover;margin:10px auto;border-radius:10px;border:3px solid var(--emas)}
 </style>
 </head>
 <body>
@@ -72,7 +73,21 @@ function kartu(m){
   const el=$('#kartu');
   if(!el||m.status!=='aktif'||!m.kode_kartu||!window.qrcode)return;
   const q=qrcode(0,'M');q.addData(balik+'?cek='+m.kode_kartu);q.make();
-  el.innerHTML=`<div class="kta">${$('.logo').outerHTML}<p>KARTU ANGGOTA<br>SAKA BHAYANGKARA KOTA TERNATE</p><h3>${esc(m.nama)}</h3><p class="no">${esc(m.nomor_anggota)}</p><p>Pangkalan: ${esc(m.pangkalan||'-')}</p><p>Krida: ${esc(m.krida||'-')}</p><p>Status: ${esc(m.status)}</p><div class="qr">${q.createSvgTag({cellSize:4,margin:0,scalable:true})}</div></div>`;
+  el.innerHTML=`<div class="kta">${$('.logo').outerHTML}<p>KARTU ANGGOTA<br>SAKA BHAYANGKARA KOTA TERNATE</p><img class="foto" alt="Foto anggota" hidden><h3>${esc(m.nama)}</h3><p class="no">${esc(m.nomor_anggota)}</p><p>Pangkalan: ${esc(m.pangkalan||'-')}</p><p>Krida: ${esc(m.krida||'-')}</p><p>Status: ${esc(m.status)}</p><div class="qr">${q.createSvgTag({cellSize:4,margin:0,scalable:true})}</div></div>`;
+  db.storage.from('foto').createSignedUrl(m.id+'.jpg',3600).then(({data})=>{const f=el.querySelector('.foto');if(data&&f){f.src=data.signedUrl;f.hidden=false}});
+}
+async function unggahFoto(file,id){
+  try{
+    pesan('Mengunggah foto…');
+    const g=await createImageBitmap(file), c=document.createElement('canvas');
+    c.width=360;c.height=480;
+    const k=Math.max(360/g.width,480/g.height), w=g.width*k, h=g.height*k;
+    c.getContext('2d').drawImage(g,(360-w)/2,(480-h)/2,w,h);
+    const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));
+    const {error}=await db.storage.from('foto').upload(id+'.jpg',blob,{upsert:true,contentType:'image/jpeg'});
+    if(error)return pesan('Foto gagal: '+error.message);
+    await muat();pesan('Foto tersimpan.');
+  }catch(e){pesan('Foto tidak bisa dibaca. Pilih foto JPG.')}
 }
 async function cek(kode){
   const {data,error}=await db.rpc('cek_kartu',{kode});
@@ -94,9 +109,10 @@ async function muat(){
   isi.innerHTML=`<div class="baris"><b>${esc(saya.nama)}</b><br>${esc(saya.peran.replace('_',' '))}, ${esc(saya.status)}<br>${esc(saya.nomor_anggota||'Nomor anggota belum terbit')}</div>
   <div id="kartu"></div>
   <h2>Profil saya</h2>${['nama','pangkalan','kontak','krida'].map(k=>`<input id="p_${k}" placeholder="${k}" value="${esc(saya[k])}">`).join('')}
-  <button id="simpan">Simpan profil</button><div id="admin"></div><button id="keluar" class="lain">Keluar</button>`;
+  <button id="simpan">Simpan profil</button><p><b>Foto kartu</b></p><input id="foto" type="file" accept="image/*"><div id="admin"></div><button id="keluar" class="lain">Keluar</button>`;
   $('#simpan').onclick=async()=>{const d={};['nama','pangkalan','kontak','krida'].forEach(k=>d[k]=$('#p_'+k).value.trim());
     const {error}=await db.from('members').update(d).eq('id',id);pesan(error?error.message:'Profil tersimpan.')};
+  $('#foto').onchange=e=>e.target.files[0]&&unggahFoto(e.target.files[0],id);
   $('#keluar').onclick=()=>db.auth.signOut();
   kartu(saya);
   if(admin)kelola(id);
